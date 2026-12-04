@@ -2,9 +2,9 @@
 // Keep one geometry source for the preview, crop controls, and every export.
 export const TEMPLATE = { width: 1407, height: 4221 };
 export const SLOTS = [
-  { x: 206, y: 1162, width: 971, height: 728 },
-  { x: 206, y: 1921, width: 971, height: 728 },
-  { x: 206, y: 2680, width: 971, height: 729 },
+  { x: 88, y: 88, width: 1231, height: 1055 },
+  { x: 88, y: 1187, width: 1231, height: 1055 },
+  { x: 88, y: 2286, width: 1231, height: 1055 },
 ] as const;
 
 export type Crop = { zoom: number; x: number; y: number; rotation: number };
@@ -16,6 +16,10 @@ export type Photo = {
   crop: Crop;
 };
 export type PrintLayout = 'strip' | 'pair';
+export const PRINT_SIZES = {
+  strip: { width: 50.8, height: 152.4 },
+  pair: { width: 102, height: 152 },
+} as const;
 export const defaultCrop = (): Crop => ({ zoom: 1, x: 0.5, y: 0.5, rotation: 0 });
 
 export function coverPlacement(width: number, height: number, slot: { width: number; height: number }, crop: Crop) {

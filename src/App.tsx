@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Camera, Check, ChevronDown, ChevronUp, Download, ImagePlus, LoaderCircle, Move, Plus, Printer, RotateCcw, RotateCw, ShieldCheck, Upload, X } from 'lucide-react';
-import { canvasBlob, coverPlacement, createPrintCanvas, defaultCrop, downloadBlob, drawStrip, loadImage, readPhoto, SLOTS, TEMPLATE, type Crop, type Photo, type PrintLayout } from './strip';
+import { canvasBlob, coverPlacement, createPrintCanvas, defaultCrop, downloadBlob, drawStrip, loadImage, readPhoto, SLOTS, TEMPLATE, PRINT_SIZES, type Crop, type Photo, type PrintLayout } from './strip';
 
 const emptyPhotos = (): (Photo | null)[] => [null, null, null];
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -18,7 +18,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [layout, setLayout] = useState<PrintLayout>('strip');
+  const [layout, setLayout] = useState<PrintLayout>('pair');
   const [printImage, setPrintImage] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const singleInput = useRef<HTMLInputElement>(null);
@@ -27,6 +27,7 @@ export default function App() {
   const drag = useRef<{ index: number; startX: number; startY: number; crop: Crop; overflowX: number; overflowY: number; scale: number } | null>(null);
   const operation = useRef(0);
   const count = photos.filter(Boolean).length;
+  const printSize = PRINT_SIZES[layout];
   const ready = count === 3 && !!template && !busy && !exporting;
   const photo = photos[selected];
 
@@ -132,14 +133,14 @@ export default function App() {
         await loadImage(src);
         flushSync(() => setPrintImage(src));
         window.print();
-        setNotice('Print dialog opened. Use 100% scale with no margins.');
+        setNotice('Choose Print using system dialog, then EPSON L130 > Preferences for paper type and High quality.');
       }
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not prepare your print. Please try again.'); }
     finally { setExporting(false); }
   }
 
   return <>
-    <style>{`@page { size: ${layout === 'pair' ? '4in' : '2in'} 6in; margin: 0; }`}</style>
+    <style>{`@page { size: ${printSize.width}mm ${printSize.height}mm; margin: 0; }`}</style>
     <div className="app">
       <header className="topbar">
         <div className="brand"><img src="/thrive-logo.png" alt="Thrive360" /><span>thrive<span className="brand-360">360</span></span><span className="brand-divider" /><span className="brand-product">Photobooth</span></div>
@@ -192,11 +193,21 @@ export default function App() {
               <div className="section-heading"><h2 id="print-title">Ready to print</h2><span className="muted small">Exact-size output</span></div>
               <div className="layout-options" role="group" aria-label="Print layout">
                 <button className={`layout-option ${layout === 'strip' ? 'active' : ''}`} aria-pressed={layout === 'strip'} disabled={exporting} onClick={() => setLayout('strip')}><span className="paper-icon"><i /></span><span><strong>Single strip</strong><small>2 × 6 inches</small></span>{layout === 'strip' && <Check size={17} />}</button>
-                <button className={`layout-option ${layout === 'pair' ? 'active' : ''}`} aria-pressed={layout === 'pair'} disabled={exporting} onClick={() => setLayout('pair')}><span className="paper-icon pair"><i /><i /></span><span><strong>Two copies</strong><small>4 × 6 inch sheet</small></span>{layout === 'pair' && <Check size={17} />}</button>
+                <button className={`layout-option ${layout === 'pair' ? 'active' : ''}`} aria-pressed={layout === 'pair'} disabled={exporting} onClick={() => setLayout('pair')}><span className="paper-icon pair"><i /><i /></span><span><strong>Two copies</strong><small>4R · 102 × 152 mm</small></span>{layout === 'pair' && <Check size={17} />}</button>
               </div>
               <button className="button primary print-button" disabled={!ready} onClick={() => void output('print')}>{exporting ? <LoaderCircle size={18} className="spin" /> : <Printer size={18} />}Print {layout === 'pair' ? 'two strips' : 'photo strip'}</button>
               <div className="download-actions"><button className="button secondary" disabled={!ready} onClick={() => void output('pdf')}><Download size={16} />Save PDF</button><button className="button secondary" disabled={!ready} onClick={() => void output('png')}><Download size={16} />Save PNG</button></div>
               <p className="print-help">{count < 3 ? 'Add all three photos to enable printing and downloads.' : 'Print at 100% / actual size, with no margins or headers. Select matching paper in your printer settings.'}</p>
+              <details className="print-help"><summary>EPSON L130 · photo card setup</summary>
+                <p>Two copies share one 102 × 152 mm card. Cut down the centre at 51 mm after printing.</p>
+                <ol>
+                  <li>Choose Print using system dialog in Chrome (Windows: Ctrl + Shift + P). Select EPSON L130, then Preferences / Printer Properties.</li>
+                  <li>Choose 4R / 4 × 6 photo paper. For an exact 102 × 152 mm card, use User Defined if available. Use portrait orientation and the paper type matching your photo card, with Quality set to High and colour enabled.</li>
+                  <li>Use one page per sheet and disable fit-to-page scaling. Save the driver settings as a preset for the next guest.</li>
+                </ol>
+                <p>The L130 specifications list 3 mm margins. Full-page artwork may be clipped at the edges unless your driver supports borderless printing for this paper. To keep the entire design, use Save PDF and fit it within the printable area; this leaves a white border. For colour all the way to the edge, use a printer with supported 4R borderless printing.</p>
+                <p>If Chrome does not expose the Epson settings, save the PDF and print from Adobe Acrobat Reader using Printer Properties. The browser cannot set the driver’s quality or paper type automatically.</p>
+              </details>
               <div className="feedback" aria-live="polite">{error ? <p className="error" role="alert">{error}</p> : notice ? <p className="notice">{notice}</p> : null}</div>
             </section>
           </div>
@@ -212,14 +223,14 @@ export default function App() {
                 {layout === 'pair' && <DuplicatePreview template={template} photos={photos} />}
               </>}
             </div>
-            <div className="preview-caption"><span>{layout === 'pair' ? '4 × 6 in · two identical strips' : '2 × 6 in · original artwork'}</span><span>Print-ready proportions</span></div>
+            <div className="preview-caption"><span>{layout === 'pair' ? '102 × 152 mm · cut at 51 mm' : '2 × 6 in · original artwork'}</span><span>Print-ready proportions</span></div>
             <p className="preview-note">{count ? 'Click a photo to adjust its crop. Only the finished artwork is printed.' : 'Your photos will appear in the three frames above.'}</p>
           </aside>
         </div>
         <footer><span><ShieldCheck size={16} />Photos stay on this device. Nothing is uploaded.</span><span>Made for the memories. <strong>thrive360</strong></span></footer>
       </main>
     </div>
-    {printImage && <div className="print-sheet"><img src={printImage} alt="Junction photo strip for printing" style={{ width: layout === 'pair' ? '4in' : '2in', height: '6in' }} /></div>}
+    {printImage && <div className="print-sheet"><img src={printImage} alt="Junction photo strip for printing" style={{ width: `${printSize.width}mm`, height: `${printSize.height}mm` }} /></div>}
   </>;
 }
 

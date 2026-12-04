@@ -75,7 +75,7 @@ describe('exact template composition and print output', () => {
     });
   });
 
-  it('exports one-page PDFs at exactly 2×6 and 4×6 inches, with identical paired strips', () => {
+  it('exports one-page PDFs at exactly 50.8×152.4 and 102×152 mm, with identical paired strips', () => {
     const canvas = createCanvas(1, 1);
     const photos = [sample('#d66c31'), sample('#56a493', 900, 1200), sample('#6b7db3')];
     photos[1].crop = { zoom: 1.25, x: 0.3, y: 0.7, rotation: 90 };
@@ -88,8 +88,8 @@ describe('exact template composition and print output', () => {
     mkdirSync('tmp/pdfs', { recursive: true });
     for (const layout of ['strip', 'pair'] as const) {
       const pdf = makePrintPdf(layout === 'strip' ? strip : pair, layout);
-      expect(pdf.internal.pageSize.getWidth()).toBe(layout === 'strip' ? 144 : 288);
-      expect(pdf.internal.pageSize.getHeight()).toBe(432);
+      expect(pdf.internal.pageSize.getWidth()).toBeCloseTo(layout === 'strip' ? 50.8 : 102, 5);
+      expect(pdf.internal.pageSize.getHeight()).toBeCloseTo(layout === 'strip' ? 152.4 : 152, 5);
       expect(pdf.getNumberOfPages()).toBe(1);
       writeFileSync(`tmp/pdfs/print-check-${layout}.pdf`, Buffer.from(pdf.output('arraybuffer')));
     }

@@ -23,14 +23,16 @@ vi.mock('../src/strip', async importOriginal => {
 vi.mock('../src/pdf', () => ({ makePrintPdf: vi.fn(() => ({ output: () => new Blob(['pdf']) })) }));
 const files = () => ['first.jpg', 'second.jpg', 'third.jpg'].map(name => new File(['photo'], name, { type: 'image/jpeg' }));
 const upload = (items = files()) => fireEvent.change(screen.getByLabelText('Upload photos'), { target: { files: items } });
-const printButton = () => screen.getByRole('button', { name: 'Print photo strip' }) as HTMLButtonElement;
+const printButton = () => screen.getByRole('button', { name: /Print (photo strip|two strips)/ }) as HTMLButtonElement;
 
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe('booth operator workflow', () => {
   it('requires three photos, accepts a single batch, and enables print and downloads', async () => {
     render(<App />);
+    expect(screen.getByRole('button', { name: /Two copies/ }).getAttribute('aria-pressed')).toBe('true');
     expect(printButton().disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /Single strip/ }));
     upload();
     await waitFor(() => expect(printButton().disabled).toBe(false));
     expect(screen.getByText('3 / 3 added')).toBeTruthy();
@@ -101,15 +103,18 @@ describe('booth operator workflow', () => {
     try {
       render(<App />); upload();
       await waitFor(() => expect(printButton().disabled).toBe(false));
+      fireEvent.click(screen.getByRole('button', { name: /Single strip/ }));
       fireEvent.click(printButton());
       await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
       const image = screen.getByAltText('Junction photo strip for printing') as HTMLImageElement;
-      expect(image.style.width).toBe('2in');
-      expect(image.style.height).toBe('6in');
+      expect(image.style.width).toBe('50.8mm');
+      expect(image.style.height).toBe('152.4mm');
       fireEvent.click(screen.getByRole('button', { name: /Two copies/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Print two strips' }));
       await waitFor(() => expect(print).toHaveBeenCalledTimes(2));
-      expect(image.style.width).toBe('4in');
+      expect(image.style.width).toBe('102mm');
+      expect(image.style.height).toBe('152mm');
+      expect(document.querySelector('style')?.textContent).toContain('size: 102mm 152mm; margin: 0');
     } finally { print.mockRestore(); dataUrl.mockRestore(); }
   });
 });
